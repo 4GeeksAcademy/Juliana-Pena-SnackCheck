@@ -1,0 +1,677 @@
+{
+  "name": "SnackCheck - Nutrition Verification Final",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "nutrition-check-v2",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "de6866de-023f-4ef9-b084-0f006f456c9c",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -96,
+        0
+      ],
+      "webhookId": "e311c8ca-d961-4877-807f-59207689a465"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ddd1aa9f-1ee3-45f3-ad90-ad2a81347678",
+              "leftValue": "={{ $json.body.barcode }}",
+              "rightValue": "^[0-9]+$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "27f892ef-8fbd-4562-b27b-023195f8b0aa",
+      "name": "If",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        416,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://world.openfoodfacts.org/api/v2/product/{{ $json.body.barcode }}.json",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "024666ae-e6fc-4528-8e92-924516a85187",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        656,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fc0da6e8-6f19-4dad-a2ad-cb0b6236bb95",
+              "name": "product_name",
+              "value": "={{ $json.product.product_name }}",
+              "type": "string"
+            },
+            {
+              "id": "bf9d0ee2-96a8-4245-95f0-1ccd0cba1499",
+              "name": "brands",
+              "value": "={{ $json.product.brands }}",
+              "type": "string"
+            },
+            {
+              "id": "f109900a-d0a7-4497-afd4-81f853d522bc",
+              "name": "ingredients",
+              "value": "={{ $json.product.ingredients_text }}",
+              "type": "string"
+            },
+            {
+              "id": "841ee134-0e40-4bc9-82f7-e49de7cfa615",
+              "name": "allergens",
+              "value": "={{ $json.product.allergens }}",
+              "type": "string"
+            },
+            {
+              "id": "c7fd51f8-e49e-4eb0-bc23-d0a81516fafa",
+              "name": "nutriscore",
+              "value": "={{ $json.product.nutrition_grades }}",
+              "type": "string"
+            },
+            {
+              "id": "b2cb0312-2b86-4ce9-b8d1-14a78c5c5b7f",
+              "name": "energy_kcal",
+              "value": "={{ $json.product.nutriments[\"energy-kcal_100g\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "2ac60e7f-ea07-4355-b41e-58b60eddd42e",
+              "name": "sugars",
+              "value": "={{ $json.product.nutriments.sugars_100g }}",
+              "type": "string"
+            },
+            {
+              "id": "16e50fe1-55f4-434d-b154-190b43fcda2f",
+              "name": "fat",
+              "value": "={{ $json.product.nutriments.fat_100g }}",
+              "type": "string"
+            },
+            {
+              "id": "3ac74617-44eb-48e0-8730-e5af0f4e28eb",
+              "name": "saturated_fat",
+              "value": "={{ $json.product.nutriments[\"saturated-fat_100g\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "b43d2422-a28d-4102-94c2-d892da989329",
+              "name": "salt",
+              "value": "={{ $json.product.nutriments.salt_100g }}",
+              "type": "string"
+            },
+            {
+              "id": "f3e72430-8e3a-48a6-bddd-4d4fc47ea0bd",
+              "name": "proteins",
+              "value": "={{ $json.product.nutriments.proteins_100g }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9dbc0c12-fd7f-4d30-82e9-2acbcf6e5637",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1104,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "groqApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  model: \"openai/gpt-oss-120b\",\n  response_format: { type: \"json_object\" },\n  temperature: 0.2,\n  max_tokens: 2000,\n  messages: [\n    {\n      role: \"system\",\n      content: \"You are a food nutrition analysis assistant. Analyze products using exclusively the provided product data. Never invent nutritional values, ingredients, benefits, or health properties. The deterministic health verdict and concern score have already been calculated by the SnackCheck system. You MUST preserve them exactly. Never recalculate or modify them. Use a positive and encouraging tone for Healthy and Moderate products, and a gentle, cautious tone for Unhealthy products. Do not provide medical advice. Return exclusively valid JSON, without markdown or additional text.\"\n    },\n    {\n      role: \"user\",\n      content:\n        \"Analyze this food product:\\n\\n\" +\n        \"Product: \" + $json.product_name + \"\\n\" +\n        \"Brand: \" + $json.brands + \"\\n\" +\n        \"Ingredients: \" + $json.ingredients + \"\\n\" +\n        \"Allergens: \" + $json.allergens + \"\\n\" +\n        \"Nutri-Score: \" + $json.nutriscore + \"\\n\" +\n        \"Energy (kcal/100g): \" + $json.energy_kcal + \"\\n\" +\n        \"Sugar (g/100g): \" + $json.sugars + \"\\n\" +\n        \"Fat (g/100g): \" + $json.fat + \"\\n\" +\n        \"Saturated fat (g/100g): \" + $json.saturated_fat + \"\\n\" +\n        \"Salt (g/100g): \" + $json.salt + \"\\n\" +\n        \"Protein (g/100g): \" + $json.proteins + \"\\n\\n\" +\n        \"Nutritional indicators: \" + JSON.stringify($json.nutrition_indicators) + \"\\n\" +\n        \"High nutrient count: \" + $json.high_nutrient_count + \"\\n\" +\n        \"Traffic-light verdict: \" + $json.traffic_light_verdict + \"\\n\" +\n        \"Nutri-Score verdict: \" + ($json.nutriscore_verdict || \"unknown\") + \"\\n\" +\n        \"FINAL DETERMINISTIC VERDICT: \" + $json.health_verdict + \"\\n\" +\n        \"CONCERN SCORE (integer 0-3): \" + $json.concern_score + \"\\n\\n\" +\n        \"Return a JSON object with exactly these fields:\\n\" +\n        \"product_name (string),\\n\" +\n        \"health_verdict (Healthy, Moderate or Unhealthy),\\n\" +\n        \"concern_score (integer 0-3),\\n\" +\n        \"summary (string),\\n\" +\n        \"positive_aspects (array of strings),\\n\" +\n        \"negative_aspects (array of strings),\\n\" +\n        \"recommendations (array of strings),\\n\" +\n        \"allergens (array of strings).\\n\\n\" +\n        \"Preserve FINAL DETERMINISTIC VERDICT and CONCERN SCORE exactly. Do not change either value. Base every observation on the supplied data. Match the tone to the final verdict.\"\n    }\n  ]\n}) }}",
+        "options": {}
+      },
+      "id": "abb65a81-0a06-47b6-a70a-11b9f3f3a860",
+      "name": "HTTP Request1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2080,
+        -96
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "gTfcdfB5DXk7BV66",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst response = $input.first().json;\n\nconst content = response.choices[0].message.content;\n\n// Convertir la respuesta de Groq en JSON\nconst analysis = JSON.parse(content);\n\n// Devolver únicamente los campos necesarios\nreturn [\n  {\n    json: {\n      product_name: analysis.product_name,\n      health_verdict: analysis.health_verdict,\n      concern_score: Number(analysis.concern_score),\n      summary: analysis.summary,\n      positive_aspects: analysis.positive_aspects,\n      negative_aspects: analysis.negative_aspects,\n      recommendations: analysis.recommendations,\n      allergens: analysis.allergens\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2304,
+        -96
+      ],
+      "id": "34895864-6969-4283-b01f-0f6a564953bb",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2512,
+        -96
+      ],
+      "id": "0f06d7f5-a2c6-4c35-99c9-64892e29b843",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3ce180d8-4f07-44d8-9bed-240978baabdb",
+              "leftValue": "={{ String($json.body?.barcode ?? '').trim() }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        144,
+        0
+      ],
+      "id": "44cea579-1585-4073-82fc-7fb3a1aa06dd",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "\n{\n  \"success\": false,\n  \"status\": \"empty_request\",\n  \"data\": null,\n  \"error\": {\n    \"code\": \"MISSING_BARCODE\",\n    \"message\": \"The barcode field is required. Please provide a barcode to continue.\"\n  }\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        336,
+        256
+      ],
+      "id": "e1893a1a-4f43-45a2-8ce9-6d55d31d54b6",
+      "name": "Documentation - Empty Request"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "=\n{\n  \"success\": false,\n  \"status\": \"invalid_barcode\",\n  \"data\": null,\n  \"error\": {\n    \"code\": \"INVALID_BARCODE\",\n    \"message\": \"The barcode must contain numbers only.\",\n    \"barcode\": \"{{ $('Webhook').first().json.body.barcode }}\"\n  }\n}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "976e74b3-14bc-433e-9e0b-844f2f58a8d4",
+      "name": "Not valide code - error 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        656,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0d387139-9aef-4250-9922-6c647a45b67a",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "1",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        880,
+        -96
+      ],
+      "id": "9ac7900e-c553-487b-bf95-68614c517031",
+      "name": "Validate – Product Found"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "=\n{\n  \"success\": false,\n  \"status\": \"product_not_found\",\n  \"data\": null,\n  \"error\": {\n    \"code\": \"PRODUCT_NOT_FOUND\",\n    \"message\": \"We could not find a product with this barcode in Open Food Facts.\",\n    \"barcode\": \"{{ $json.code }}\"\n  }\n}",
+        "options": {
+          "responseCode": 404
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1040,
+        128
+      ],
+      "id": "e98cb69b-cc5e-473f-a4fc-f43f0f987e94",
+      "name": "Product Not Found – 404"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "a49405f7-f30d-4852-a55a-0f8db98897ac",
+              "leftValue": "={{ $json.sugars }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c5630c33-dc43-41c8-8bee-525330946f04",
+              "leftValue": "={{ $json.fat }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "88533b13-5652-474c-ba9c-f3cd9c0d70c9",
+              "leftValue": "={{ $json.salt }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1328,
+        -96
+      ],
+      "id": "22e74eee-176a-46bc-a1bb-a1c6ca5265fa",
+      "name": "Validate Nutrition Value"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{\n{\n  \"success\": false,\n  \"status\": \"insufficient_data\",\n  \"data\": null,\n  \"error\": {\n    \"code\": \"INSUFFICIENT_NUTRITION_DATA\",\n    \"message\": \"The product does not contain enough nutritional information for a reliable assessment.\"\n  }\n}\n}}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1520,
+        128
+      ],
+      "id": "626bf73a-a069-435a-a2df-3323f295e870",
+      "name": "Insufficient Data – 200"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\n// SNACKCHECK - NUTRITION CLASSIFICATION\n// Official traffic-light rules per 100g\n// Processes one item at a time\n\nconst data = $json;\n\nconst getNumber = (value, field) => {\n  if (\n    value === null ||\n    value === undefined ||\n    String(value).trim() === \"\"\n  ) {\n    throw new Error(`Missing nutritional value: ${field}`);\n  }\n\n  const number = Number(String(value).replace(\",\", \".\"));\n\n  if (!Number.isFinite(number)) {\n    throw new Error(`Invalid nutritional value: ${field}`);\n  }\n\n  return number;\n};\n\nconst sugar = getNumber(data.sugars, \"sugars\");\nconst fat = getNumber(data.fat, \"fat\");\nconst salt = getNumber(data.salt, \"salt\");\n\n// Official traffic-light classification\nconst nutritionIndicators = {\n  sugars:\n    sugar < 5 ? \"low\" :\n    sugar <= 22.5 ? \"moderate\" : \"high\",\n\n  fat: fat > 17.5 ? \"high\" : \"not_high\",\n\n  salt: salt > 1.5 ? \"high\" : \"not_high\"\n};\n\nreturn {\n  json: {\n    ...data,\n    nutrition_indicators: nutritionIndicators\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        -96
+      ],
+      "id": "fced3d05-3ec9-4f82-a5ae-1e48afb2e3b3",
+      "name": "Code – Nutrition Classification"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\n// SNACKCHECK - CONCERN SCORE AND FINAL VERDICT\n// Processes one item at a time\n\nconst data = $json;\nconst indicators = data.nutrition_indicators || {};\n\n// Count high nutrients individually (no array loops)\nconst highCount =\n  (indicators.sugars === \"high\" ? 1 : 0) +\n  (indicators.fat === \"high\" ? 1 : 0) +\n  (indicators.salt === \"high\" ? 1 : 0);\n\n// Concern score: number of high nutrients (0 to 3)\nconst concernScore = highCount;\n\n// Traffic-light verdict\nlet trafficLightVerdict;\n\nif (highCount === 0) {\n  trafficLightVerdict = \"Healthy\";\n} else if (highCount === 1) {\n  trafficLightVerdict = \"Moderate\";\n} else {\n  trafficLightVerdict = \"Unhealthy\";\n}\n\n// Nutri-Score verdict\nconst nutriscore = String(data.nutriscore || \"\")\n  .trim()\n  .toLowerCase();\n\nlet nutriscoreVerdict = null;\n\nif ([\"a\", \"b\"].includes(nutriscore)) {\n  nutriscoreVerdict = \"Healthy\";\n} else if (nutriscore === \"c\") {\n  nutriscoreVerdict = \"Moderate\";\n} else if ([\"d\", \"e\"].includes(nutriscore)) {\n  nutriscoreVerdict = \"Unhealthy\";\n}\n\n// Select the worse of both verdicts\nconst severity = {\n  Healthy: 0,\n  Moderate: 1,\n  Unhealthy: 2\n};\n\nconst healthVerdict = nutriscoreVerdict === null\n  ? trafficLightVerdict\n  : severity[trafficLightVerdict] >= severity[nutriscoreVerdict]\n    ? trafficLightVerdict\n    : nutriscoreVerdict;\n\nreturn {\n  json: {\n    ...data,\n    high_nutrient_count: highCount,\n    concern_score: concernScore,\n    traffic_light_verdict: trafficLightVerdict,\n    nutriscore_verdict: nutriscoreVerdict,\n    health_verdict: healthVerdict\n  }\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        -96
+      ],
+      "id": "e2018901-4dd5-4766-9b01-9cb9b6749cfb",
+      "name": "Code – Calculate Concern Score"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        2240,
+        128
+      ],
+      "id": "3da6e39f-2a74-475a-b153-d39cab39c00c",
+      "name": "Merge – Append Audit"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a989d3ca-50a9-415c-8290-6876ba1091d5",
+              "name": "=product_name",
+              "value": "={{ $json.product_name }}",
+              "type": "string"
+            },
+            {
+              "id": "ab63fb9a-ff2c-4d30-82d4-79fc607be539",
+              "name": "concern_score",
+              "value": "={{ $json.concern_score }}",
+              "type": "number"
+            },
+            {
+              "id": "104e66ee-6e8a-4038-bbfe-433f1bf031f4",
+              "name": "traffic_light_verdict",
+              "value": "={{ $json.traffic_light_verdict }}",
+              "type": "string"
+            },
+            {
+              "id": "d1c3648a-6f07-4d37-bb99-17e022dc6aac",
+              "name": "nutriscore_verdict",
+              "value": "={{ $json.nutriscore_verdict }}",
+              "type": "string"
+            },
+            {
+              "id": "b06b5647-29bb-42ac-b2b7-f6467532b2d3",
+              "name": "health_verdict",
+              "value": "={{ $json.health_verdict }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1984,
+        144
+      ],
+      "id": "4ced1561-93f6-49be-830e-2f3802cebcac",
+      "name": "Edit Fields – Audit Record"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Not valide code - error 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Validate – Product Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Validate Nutrition Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Documentation - Empty Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate – Product Found": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Product Not Found – 404",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Nutrition Value": {
+      "main": [
+        [
+          {
+            "node": "Code – Nutrition Classification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Insufficient Data – 200",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code – Nutrition Classification": {
+      "main": [
+        [
+          {
+            "node": "Code – Calculate Concern Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code – Calculate Concern Score": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Edit Fields – Audit Record",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge – Append Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields – Audit Record": {
+      "main": [
+        [
+          {
+            "node": "Merge – Append Audit",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "4298902f-49bf-4085-9ecc-6f125c265762",
+  "meta": {
+    "instanceId": "252834b3a07d3c1cf2555c59f00dbea317e922998cf6e247441bf9bbee9a9bb9"
+  },
+  "nodeGroups": [],
+  "id": "vcO01RKChP4Be8Dr",
+  "tags": []
+}
