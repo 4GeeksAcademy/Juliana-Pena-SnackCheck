@@ -81,7 +81,7 @@ It is an independent indicator and does not determine the final verdict by itsel
 
 **Production endpoint:**
 
-`https://jp16243.app.n8n.cloud/webhook/nutrition-check`
+`https://jp16243.app.n8n.cloud/webhook/nutrition-check-v2`
 
 **Method:** POST
 
